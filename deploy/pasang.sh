@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Pasang atau perbarui Portofolio di VPS. Pemakaian: bash deploy/pasang.sh DOMAIN
+# Pasang atau perbarui Portofolio di VPS. Pemakaian: bash deploy/pasang.sh DOMAIN [--ganti-pin] [--ganti-link] [--ganti-key]
 # Aman dijalankan ulang. Tidak menyentuh proyek lain di VPS ini.
 set -euo pipefail
-DOMAIN=${1:-}; APP=/var/www/portofolio; DATA=/var/lib/portofolio; NAME=portofolio
+DOMAIN=${1:-}; OPT=" ${*:2} "; APP=/var/www/portofolio; DATA=/var/lib/portofolio; NAME=portofolio
 SITE=/etc/nginx/sites-available/$NAME; LINK=/etc/nginx/sites-enabled/$NAME
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 ok(){ echo "[OK] $*"; }; info(){ echo "[..] $*"; }; stop(){ echo "[BERHENTI] $*" >&2; exit 1; }
@@ -25,6 +25,18 @@ OWNED=$(pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s+=
 IPS=" $(hostname -I) "
 at(){ local i; i=$(getent ahostsv4 "$1" | awk 'NR==1{print $1}') || true; [ -n "$i" ] && [[ $IPS == *" $i "* ]]; }
 at "$DOMAIN" || stop "DNS $DOMAIN belum mengarah ke VPS ini."
+val(){ sed -n "s/^$1=//p" "$APP/.env" 2>/dev/null | tail -1 || true; }
+PIN=$(val SITE_PIN); LINK=$(val SECRET_LINK)
+if [[ $OPT == *" --ganti-pin "* ]]; then PIN=; fi
+if [[ $OPT == *" --ganti-link "* ]]; then LINK=; fi
+if [ -z "$PIN" ]; then
+  [ -t 0 ] || stop "PIN belum diatur. Jalankan langsung di terminal. Belum ada yang diubah."
+  read -rsp "Buat PIN website, 6 sampai 12 angka (tidak terlihat di layar), lalu Enter: " PIN; echo
+  [[ $PIN =~ ^[0-9]{6,12}$ ]] || stop "PIN harus 6 sampai 12 angka. Belum ada yang diubah."
+  read -rsp "Ketik PIN sekali lagi: " PIN2; echo
+  [ "$PIN" = "$PIN2" ] || stop "PIN tidak sama. Belum ada yang diubah."
+fi
+[ -n "$LINK" ] || LINK=$(node -p 'require("crypto").randomBytes(18).toString("hex")')
 CERT=(-d "$DOMAIN"); NAMES=$DOMAIN
 if at "www.$DOMAIN"; then CERT+=(-d "www.$DOMAIN"); NAMES="$DOMAIN www.$DOMAIN"; fi
 ok "Pemeriksaan lolos: $NAMES"
@@ -38,7 +50,11 @@ if [ ! -f "$APP/.env" ]; then
   [ -n "$PORT" ] || stop "Tidak ada port kosong antara 3920 dan 3949."
   (umask 077; sed "s/^PORT=.*/PORT=$PORT/" "$APP/.env.example" > "$APP/.env")
 fi
-chmod 600 "$APP/.env"; PORT=$(sed -n 's/^PORT=//p' "$APP/.env")
+chmod 600 "$APP/.env"
+put(){ if grep -q "^$1=" "$APP/.env"; then sed -i "s/^$1=.*/$1=$2/" "$APP/.env"; else [ -z "$(tail -c1 "$APP/.env")" ] || echo >> "$APP/.env"; echo "$1=$2" >> "$APP/.env"; fi; }
+put SITE_PIN "$PIN"; put SECRET_LINK "$LINK"
+if [[ $OPT == *" --ganti-key "* ]]; then put HELIUS_API_KEY ""; fi
+PORT=$(sed -n 's/^PORT=//p' "$APP/.env")
 if [ -t 0 ] && grep -q '^HELIUS_API_KEY=$' "$APP/.env"; then
   read -rsp "Tempel key Helius BARU lalu Enter (tidak terlihat di layar; Enter saja untuk melewati): " K; echo
   K=${K//[[:space:]]/}
@@ -49,7 +65,7 @@ ok "File ada di $APP, port $PORT"
 
 # 3. Jalankan dengan PM2, hanya proses ini
 cd "$APP"
-CLEAN=(env -u PORT -u HOST -u DATA_DIR -u TRUST_PROXY -u MAX_VAULTS -u HELIUS_API_KEY -u ENV_FILE)
+CLEAN=(env -u PORT -u HOST -u DATA_DIR -u TRUST_PROXY -u MAX_VAULTS -u SECRET_LINK -u SITE_PIN -u HELIUS_API_KEY -u ENV_FILE)
 if [ -n "$OWNED" ]; then "${CLEAN[@]}" pm2 restart $NAME >/dev/null; else "${CLEAN[@]}" pm2 start ecosystem.config.cjs >/dev/null; fi
 UP=; for _ in $(seq 20); do if [[ $(curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" 2>/dev/null || true) == *'"portofolio"'* ]]; then UP=1; break; fi; sleep .5; done
 [ -n "$UP" ] || { pm2 logs $NAME --lines 20 --nostream; stop "Server tidak mau jalan. Lihat log di atas."; }
@@ -80,7 +96,7 @@ C
 chmod 644 /etc/cron.d/portofolio-backup; ok "Cadangan harian dijadwalkan"
 
 # 7. Tes akhir
-for _ in $(seq 20); do curl -fsS -m 3 -o /dev/null "https://$DOMAIN/api/health" 2>/dev/null && break; sleep .5; done
+for _ in $(seq 20); do curl -fsS -m 3 -o /dev/null "https://$DOMAIN/$LINK" 2>/dev/null && break; sleep .5; done
 echo; node "$APP/test/smoke.js" "https://$DOMAIN" || stop "Ada tes yang GAGAL. Kirim hasil di atas ke Claude."
 systemctl is-enabled pm2-root >/dev/null 2>&1 || info "PM2 belum otomatis menyala setelah VPS restart. Jangan restart VPS dulu, kirim pesan ini ke Claude."
-echo; pm2 ls; echo; ok "SELESAI: https://$DOMAIN"
+echo; pm2 ls; echo; ok "SELESAI. Link rahasia Anda, simpan dan jangan dibagikan:"; echo; echo "    https://$DOMAIN/$LINK"; echo

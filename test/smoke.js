@@ -1,12 +1,18 @@
 // Pemakaian: node test/smoke.js https://domain-anda.com [alamat_wallet_solana_publik]
 'use strict';
-const crypto=require('crypto'),B=(process.argv[2]||'http://127.0.0.1:3920').replace(/\/$/,''),W=process.argv[3]||'';let bad=0,warn=0;
+const fs=require('fs'),path=require('path'),crypto=require('crypto'),B=(process.argv[2]||'http://127.0.0.1:3920').replace(/\/$/,''),W=process.argv[3]||'';let bad=0,warn=0,CK='';
+// Link dan PIN dibaca dari .env di server, tidak pernah dicetak
+const E={};try{for(const l of fs.readFileSync(process.env.ENV_FILE||path.join(__dirname,'..','.env'),'utf8').split(/\r?\n/)){const m=/^([A-Z_]+)=(.*)$/.exec(l);if(m)E[m[1]]=m[2].trim()}}catch(e){}
+const LINK=process.env.SECRET_LINK||E.SECRET_LINK||'',PIN=process.env.SITE_PIN||E.SITE_PIN||'';
 const log=(s,n,x)=>{console.log(`${s.padEnd(6)} ${n}${x?' - '+x:''}`);if(s==='GAGAL')bad++;if(s==='CEK')warn++};
 const go=async(n,f,soft)=>{try{log('OK',n,await f())}catch(e){log(soft?'CEK':'GAGAL',n,e.message)}};
-const rq=(p,o={})=>fetch(B+p,{...o,signal:AbortSignal.timeout(20000)}),must=(c,m)=>{if(!c)throw Error(m)},J={'content-type':'application/json'};
+const rq=(p,o={})=>fetch(B+p,{...o,headers:{...o.headers,...(CK?{cookie:CK}:{})},signal:AbortSignal.timeout(20000)}),must=(c,m)=>{if(!c)throw Error(m)},J={'content-type':'application/json'};
 (async()=>{
+ await go('tanpa link terlihat kosong',async()=>{for(const p of['/','/index.html','/api/gold/galeri24','/api/vault/'+'0'.repeat(64)]){const r=await rq(p),t=await r.text();must(r.status===404&&!/Portofolio|PIN|error/.test(t),p+' terlihat')}});
+ await go('link meminta PIN',async()=>{must(LINK&&PIN,'SECRET_LINK atau SITE_PIN belum diisi di .env');const r=await rq('/'+LINK),t=await r.text();must(r.ok&&/Masukkan PIN/.test(t)&&!/Portofolio/.test(t),'halaman PIN tidak muncul')});
+ await go('masuk dengan PIN',async()=>{const r=await rq('/'+LINK,{method:'POST',redirect:'manual',body:new URLSearchParams({pin:PIN})});must(r.status===303,'PIN ditolak, status '+r.status);CK=(r.headers.get('set-cookie')||'').split(';')[0];must(CK,'tidak ada tanda masuk')});
  await go('health',async()=>{const j=await(await rq('/api/health')).json();must(j.app==='portofolio','jawaban tidak sesuai')});
- await go('halaman utama',async()=>{const r=await rq('/'),t=await r.text();must(r.ok&&/Portofolio/.test(t)&&t.length>3e5,'halaman tidak lengkap');must(!/api-key=[0-9a-f-]{20,}/i.test(t),'ada API key di halaman');return(t.match(/>(v\d+)</)||[])[1]});
+ await go('halaman utama',async()=>{const r=await rq('/'+LINK),t=await r.text();must(r.ok&&/Portofolio/.test(t)&&t.length>3e5,'halaman tidak lengkap');must(!/api-key=[0-9a-f-]{20,}/i.test(t),'ada API key di halaman');return(t.match(/>(v\d+)</)||[])[1]});
  await go('HTTPS',async()=>{must(B.startsWith('https://'),'belum HTTPS, sinkron tidak akan jalan')},!B.startsWith('https://'));
  await go('simpan dan baca sinkron',async()=>{const id=crypto.randomBytes(32).toString('hex'),d=crypto.randomBytes(64).toString('base64'),put=v=>rq('/api/vault/'+id,{method:'PUT',headers:J,body:JSON.stringify({v,d})});must((await rq('/api/vault/'+id)).status===404,'kode baru harus kosong');must((await put(0)).ok,'gagal simpan');must((await(await rq('/api/vault/'+id)).json()).d===d,'isi berbeda');must((await put(0)).status===409,'versi lama harus ditolak')});
  await go('.env dan server.js tertutup',async()=>{for(const p of['/.env','/server.js','/data/'])must((await rq(p)).status===404,p+' terbuka')});

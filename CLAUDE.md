@@ -17,7 +17,8 @@ Pemilik proyek (ALFA) tidak punya latar belakang coding. Jelaskan hasil dengan b
 
 Rute server:
 
-- `GET /`: website
+- `GET /`: selalu halaman kosong (404). Semua alamat lain juga kosong kalau belum masuk
+- `GET|POST /SECRET_LINK`: halaman PIN, lalu website. Tanda masuk berlaku 7 hari. `SECRET_LINK` dan `SITE_PIN` hanya ada di `.env` server, jangan ditulis di Git atau log
 - `GET /api/health`: `{"app":"portofolio"}`. Website memakai ini untuk tahu bahwa server tersedia
 - `GET|PUT /api/vault/:id`: data sinkron terenkripsi. `id` 64 karakter hex. PUT membawa versi lama, 409 kalau sudah berubah
 - `POST /api/solana`: penerus ke Helius. Hanya `getBalance` dan `getTokenAccountsByOwner`
