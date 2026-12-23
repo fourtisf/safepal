@@ -8,7 +8,7 @@ Pemilik proyek (ALFA) tidak punya latar belakang coding. Jelaskan hasil dengan b
 
 | File | Fungsi |
 |---|---|
-| `public/index.html` | Seluruh website dalam satu file (v22). HTML, CSS, JS, dan logo koin ada di dalamnya |
+| `public/index.html` | Seluruh website dalam satu file (v23). HTML, CSS, JS, dan logo koin ada di dalamnya |
 | `server.js` | Server Node.js tanpa dependensi |
 | `ecosystem.config.cjs` | Konfigurasi PM2, satu proses |
 | `deploy/nginx.conf` | Contoh konfigurasi Nginx |
@@ -107,7 +107,7 @@ Kalau ada yang gagal, cari penyebabnya di konsol dan tab Network, perbaiki, lalu
 
 ## Memperbarui website
 
-Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v22` ke `v23`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
+Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v23` ke `v24`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
 
 Data pengguna ada di `localStorage` dengan kunci `portofolio-tracker-v3`. Jangan ganti nama kunci atau bentuk datanya tanpa migrasi.
 - Daftar `ut` (utang), `gl` (target), dan `inc` (pemasukan) juga disalin ke kunci `portofolio-keuangan`, karena tab versi lama membuangnya. Saham berkode (di memori menyatu dengan `S.a`) disimpan di daftar `sh` dan disalin ke `portofolio-saham` dengan alasan yang sama. Harga saham terakhir ada di `portofolio-harga`. Tema disimpan per perangkat di `portofolio-tema`.
