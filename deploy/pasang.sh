@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pasang atau perbarui Portofolio di VPS. Pemakaian: bash deploy/pasang.sh DOMAIN [--ganti-pin] [--ganti-link] [--ganti-key]
+# Pasang atau perbarui Portofolio di VPS. Pemakaian: bash deploy/pasang.sh DOMAIN [--ganti-pin] [--ganti-link] [--ganti-key] [--ganti-bot]
 # Aman dijalankan ulang. Tidak menyentuh proyek lain di VPS ini.
 set -euo pipefail
 DOMAIN=${1:-}; OPT=" ${*:2} "; APP=/var/www/portofolio; DATA=/var/lib/portofolio; NAME=portofolio
@@ -54,6 +54,7 @@ chmod 600 "$APP/.env"
 put(){ if grep -q "^$1=" "$APP/.env"; then sed -i "s/^$1=.*/$1=$2/" "$APP/.env"; else [ -z "$(tail -c1 "$APP/.env")" ] || echo >> "$APP/.env"; echo "$1=$2" >> "$APP/.env"; fi; }
 put SITE_PIN "$PIN"; put SECRET_LINK "$LINK"
 if [[ $OPT == *" --ganti-key "* ]]; then put HELIUS_API_KEY ""; fi
+if [[ $OPT == *" --ganti-bot "* ]]; then put TELEGRAM_BOT_TOKEN ""; fi
 PORT=$(sed -n 's/^PORT=//p' "$APP/.env")
 if [ -t 0 ] && grep -q '^HELIUS_API_KEY=$' "$APP/.env"; then
   read -rsp "Tempel key Helius BARU lalu Enter (tidak terlihat di layar; Enter saja untuk melewati): " K; echo
@@ -61,11 +62,17 @@ if [ -t 0 ] && grep -q '^HELIUS_API_KEY=$' "$APP/.env"; then
   if [[ $K =~ ^[A-Za-z0-9-]{8,80}$ ]]; then sed -i "s/^HELIUS_API_KEY=\$/HELIUS_API_KEY=$K/" "$APP/.env"; ok "Key tersimpan di server"; elif [ -n "$K" ]; then info "Bentuk key tidak dikenali, dilewati."; fi
   unset K
 fi
+if [ -t 0 ] && [ -z "$(val TELEGRAM_BOT_TOKEN)" ]; then
+  read -rsp "Tempel token bot Telegram untuk notifikasi harga lalu Enter (tidak terlihat di layar; Enter saja untuk melewati): " K; echo
+  K=${K//[[:space:]]/}
+  if [[ $K =~ ^[0-9]{6,12}:[A-Za-z0-9_-]{30,60}$ ]]; then put TELEGRAM_BOT_TOKEN "$K"; ok "Token bot tersimpan di server"; elif [ -n "$K" ]; then info "Bentuk token tidak dikenali, dilewati."; fi
+  unset K
+fi
 ok "File ada di $APP, port $PORT"
 
 # 3. Jalankan dengan PM2, hanya proses ini
 cd "$APP"
-CLEAN=(env -u PORT -u HOST -u DATA_DIR -u TRUST_PROXY -u MAX_VAULTS -u SECRET_LINK -u SITE_PIN -u HELIUS_API_KEY -u ENV_FILE)
+CLEAN=(env -u PORT -u HOST -u DATA_DIR -u TRUST_PROXY -u MAX_VAULTS -u SECRET_LINK -u SITE_PIN -u HELIUS_API_KEY -u COINGECKO_API_KEY -u TELEGRAM_BOT_TOKEN -u ENV_FILE)
 if [ -n "$OWNED" ]; then "${CLEAN[@]}" pm2 restart $NAME >/dev/null; else "${CLEAN[@]}" pm2 start ecosystem.config.cjs >/dev/null; fi
 UP=; for _ in $(seq 20); do if [[ $(curl -fsS -m 2 "http://127.0.0.1:$PORT/api/health" 2>/dev/null || true) == *'"portofolio"'* ]]; then UP=1; break; fi; sleep .5; done
 [ -n "$UP" ] || { pm2 logs $NAME --lines 20 --nostream; stop "Server tidak mau jalan. Lihat log di atas."; }
