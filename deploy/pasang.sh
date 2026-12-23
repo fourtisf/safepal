@@ -16,7 +16,7 @@ for c in node pm2 nginx curl ss; do command -v $c >/dev/null || stop "Program '$
 nginx -t 2>/dev/null || stop "Konfigurasi Nginx yang ada sudah bermasalah. Periksa dengan: nginx -t"
 if [ ! -e "$SITE" ]; then
   [ ! -e "$LINK" ] || stop "$LINK sudah ada dan bukan milik skrip ini."
-  USED=$(nginx -T 2>/dev/null | sed 's/#.*//' | grep -oE 'server_name[[:space:]][^;]*' | tr -s '[:space:]' '\n' | grep -xF -e "$DOMAIN" -e "www.$DOMAIN" || true)
+  USED=$(nginx -T 2>/dev/null | sed 's/#.*//' | tr '\n' ' ' | grep -oE 'server_name[[:space:]][^;]*' | tr -s '[:space:]' '\n' | grep -xF -e "$DOMAIN" -e "www.$DOMAIN" || true)
   if [ -n "$USED" ]; then stop "$DOMAIN sudah dipakai konfigurasi Nginx lain. Belum ada yang diubah."; fi
 fi
 if [ -d "$APP" ] && ! grep -q portofolio-server "$APP/package.json" 2>/dev/null && [ -n "$(ls -A "$APP")" ]; then stop "$APP sudah berisi proyek lain."; fi
