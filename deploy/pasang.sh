@@ -3,7 +3,7 @@
 # Aman dijalankan ulang. Tidak menyentuh proyek lain di VPS ini.
 set -euo pipefail
 DOMAIN=${1:-}; OPT=" ${*:2} "; APP=/var/www/portofolio; DATA=/var/lib/portofolio; NAME=portofolio
-SITE=/etc/nginx/sites-available/$NAME; LINK=/etc/nginx/sites-enabled/$NAME
+SITE=/etc/nginx/sites-available/$NAME; ENABLED=/etc/nginx/sites-enabled/$NAME
 SRC=$(cd "$(dirname "$0")/.." && pwd)
 ok(){ echo "[OK] $*"; }; info(){ echo "[..] $*"; }; stop(){ echo "[BERHENTI] $*" >&2; exit 1; }
 
@@ -15,7 +15,7 @@ for c in node pm2 nginx curl ss; do command -v $c >/dev/null || stop "Program '$
 [ -d /etc/nginx/sites-enabled ] || stop "Folder /etc/nginx/sites-enabled tidak ada."
 nginx -t 2>/dev/null || stop "Konfigurasi Nginx yang ada sudah bermasalah. Periksa dengan: nginx -t"
 if [ ! -e "$SITE" ]; then
-  [ ! -e "$LINK" ] || stop "$LINK sudah ada dan bukan milik skrip ini."
+  [ ! -e "$ENABLED" ] || stop "$ENABLED sudah ada dan bukan milik skrip ini."
   USED=$(nginx -T 2>/dev/null | sed 's/#.*//' | tr '\n' ' ' | grep -oE 'server_name[[:space:]][^;]*' | tr -s '[:space:]' '\n' | grep -xF -e "$DOMAIN" -e "www.$DOMAIN" || true)
   if [ -n "$USED" ]; then stop "$DOMAIN sudah dipakai konfigurasi Nginx lain. Belum ada yang diubah."; fi
 fi
@@ -75,9 +75,10 @@ MISSING=$(pm2 jlist 2>/dev/null | node -e 'let s="";process.stdin.on("data",d=>s
 if [ -z "$MISSING" ]; then pm2 save >/dev/null; ok "Daftar PM2 disimpan"; else info "pm2 save dilewati, karena proyek ini tersimpan tetapi sedang tidak ada di PM2: $MISSING"; fi
 
 # 4. Nginx
-if [ ! -e "$SITE" ]; then
-  sed -e "s/server_name DOMAIN;/server_name $NAMES;/" -e "s/127.0.0.1:3920/127.0.0.1:$PORT/" "$APP/deploy/nginx.conf" > "$SITE"; ln -s "$SITE" "$LINK"
-  if ! nginx -t; then rm -f "$LINK" "$SITE"; stop "Nginx menolak konfigurasi. Sudah dibatalkan, proyek lain tidak terganggu."; fi
+if [ ! -e "$SITE" ] || [ ! -e "$ENABLED" ]; then
+  [ -e "$SITE" ] || sed -e "s/server_name DOMAIN;/server_name $NAMES;/" -e "s/127.0.0.1:3920/127.0.0.1:$PORT/" "$APP/deploy/nginx.conf" > "$SITE"
+  ln -sfn "$SITE" "$ENABLED"
+  if ! nginx -t; then rm -f "$ENABLED"; grep -q ssl_certificate "$SITE" || rm -f "$SITE"; stop "Nginx menolak konfigurasi. Sudah dibatalkan, proyek lain tidak terganggu."; fi
   systemctl reload nginx
 fi
 ok "Nginx siap"

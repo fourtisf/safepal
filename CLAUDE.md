@@ -8,7 +8,7 @@ Pemilik proyek (ALFA) tidak punya latar belakang coding. Jelaskan hasil dengan b
 
 | File | Fungsi |
 |---|---|
-| `public/index.html` | Seluruh website dalam satu file (v19). HTML, CSS, JS, dan logo koin ada di dalamnya |
+| `public/index.html` | Seluruh website dalam satu file (v20). HTML, CSS, JS, dan logo koin ada di dalamnya |
 | `server.js` | Server Node.js tanpa dependensi |
 | `ecosystem.config.cjs` | Konfigurasi PM2, satu proses |
 | `deploy/nginx.conf` | Contoh konfigurasi Nginx |
@@ -20,6 +20,9 @@ Rute server:
 - `GET /`: selalu halaman kosong (404). Semua alamat lain juga kosong kalau belum masuk
 - `GET|POST /SECRET_LINK`: halaman PIN, lalu website. Tanda masuk berlaku 7 hari. `SECRET_LINK` dan `SITE_PIN` hanya ada di `.env` server, jangan ditulis di Git atau log
 - `GET /api/health`: `{"app":"portofolio"}`. Website memakai ini untuk tahu bahwa server tersedia
+- `GET /SECRET_LINK/app.webmanifest` dan `/SECRET_LINK/ikon-*.png`: untuk dipasang sebagai aplikasi
+- `POST /api/keluar`: tombol Kunci sekarang
+- `GET /api/cg/...`: penerus CoinGecko dengan cache, hanya `coins/markets`, `market_chart`, dan `search`
 - `GET|PUT /api/vault/:id`: data sinkron terenkripsi. `id` 64 karakter hex. PUT membawa versi lama, 409 kalau sudah berubah
 - `POST /api/solana`: penerus ke Helius. Hanya `getBalance` dan `getTokenAccountsByOwner`
 - `GET /api/gold/galeri24` dan `/api/gold/hartadinataabadi`: harga emas, cache 15 menit
@@ -102,9 +105,10 @@ Kalau ada yang gagal, cari penyebabnya di konsol dan tab Network, perbaiki, lalu
 
 ## Memperbarui website
 
-Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v19` ke `v20`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
+Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v20` ke `v21`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
 
 Data pengguna ada di `localStorage` dengan kunci `portofolio-tracker-v3`. Jangan ganti nama kunci atau bentuk datanya tanpa migrasi.
+- Daftar `ut` (utang), `gl` (target), dan `inc` (pemasukan) juga disalin ke kunci `portofolio-keuangan`, karena tab versi lama membuangnya. Tema disimpan per perangkat di `portofolio-tema`.
 
 ## Selesai kalau
 
