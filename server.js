@@ -106,6 +106,10 @@ async function handle(req,res){const ip=PROXY?String(req.headers['x-forwarded-fo
  if(p==='/api/saham'&&req.method==='GET'){if(!allow(ip,'h',60))return send(res,429,{error:'limit'});const ks=[...new Set((url.searchParams.get('k')||'').split(','))].slice(0,60);if(!ks.every(k=>SYM.test(k)))return send(res,400,{error:'data'});const o={};await Promise.all(ks.map(k=>stock(k).then(q=>{o[k]=q},e=>{o[k]={e:e.message==='upstream 404'?404:502}})));return send(res,200,o)}
  if((m=/^\/api\/saham\/([A-Z0-9:.]{4,14})\/(1|7|30|90|365)$/.exec(p))&&SYM.test(m[1])&&req.method==='GET'){if(!allow(ip,'h',120))return send(res,429,{error:'limit'});try{return send(res,200,await stockHist(m[1],+m[2]))}catch(e){return upErr(res,e)}}
  if(p==='/api/notif'){if(!allow(ip,'t',60))return send(res,429,{error:'limit'});return notif(req,res)}
+ // Sinkron otomatis: kode sinkron pemilik, hanya untuk yang sudah masuk. Yang pertama menyimpan menang, tidak bisa ditimpa
+ if(p==='/api/akun'){if(!allow(ip,'k',60))return send(res,429,{error:'limit'});const f=path.join(DIR,'akun','akun.json');if(req.method==='GET'){const x=await load(f);return send(res,200,{code:x&&x.code||''})}
+  if(req.method!=='POST')return send(res,405,{error:'method'});const b=await read(req,512);if(!b||typeof b.code!=='string'||!/^([A-HJ-NP-Z2-9]{5}-){3}[A-HJ-NP-Z2-9]{5}$/.test(b.code))return send(res,400,{error:'data'});
+  return lock('akun',async()=>{const x=await load(f);if(x&&x.code)return send(res,200,{code:x.code});await fsp.mkdir(path.dirname(f),{recursive:true,mode:0o700});await fsp.writeFile(f+'.tmp',JSON.stringify({code:b.code}),{mode:0o600});await fsp.rename(f+'.tmp',f);send(res,200,{code:b.code})})}
  if(m=/^\/api\/vault\/([0-9a-f]{64})$/.exec(p)){if(!allow(ip,'v',120))return send(res,429,{error:'limit'});const f=path.join(DIR,m[1]+'.json');
   if(req.method==='GET'){const x=await load(f);return x?send(res,200,x):send(res,404,{error:'none'})}
   if(req.method==='PUT'){const b=await read(req,LIM);if(!b||!Number.isInteger(b.v)||typeof b.d!=='string'||!/^[A-Za-z0-9+/]{24,}={0,2}$/.test(b.d))return send(res,400,{error:'data'});

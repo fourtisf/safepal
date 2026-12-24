@@ -8,7 +8,7 @@ Pemilik proyek (ALFA) tidak punya latar belakang coding. Jelaskan hasil dengan b
 
 | File | Fungsi |
 |---|---|
-| `public/index.html` | Seluruh website dalam satu file (v24). HTML, CSS, JS, dan logo koin ada di dalamnya |
+| `public/index.html` | Seluruh website dalam satu file (v25). HTML, CSS, JS, dan logo koin ada di dalamnya |
 | `server.js` | Server Node.js tanpa dependensi |
 | `ecosystem.config.cjs` | Konfigurasi PM2, satu proses |
 | `deploy/nginx.conf` | Contoh konfigurasi Nginx |
@@ -22,6 +22,7 @@ Rute server:
 - `GET /api/health`: `{"app":"portofolio"}`. Website memakai ini untuk tahu bahwa server tersedia
 - `GET /SECRET_LINK/app.webmanifest` dan `/SECRET_LINK/ikon-*.png`: untuk dipasang sebagai aplikasi
 - `POST /api/keluar`: tombol Kunci sekarang
+- `GET|POST /api/akun`: kode sinkron pemilik untuk sinkron otomatis, disimpan di `DATA_DIR/akun/akun.json`. Karena kodenya ada di server, server bisa membuka data sinkron. POST tidak menimpa kode yang sudah ada
 - `GET /api/cg/...`: penerus CoinGecko dengan cache, hanya `coins/markets`, `market_chart`, dan `search`
 - `GET /api/saham?k=IDX:BBCA,US:AAPL` dan `/api/saham/IDX:BBCA/365`: harga dan riwayat saham dari Yahoo Finance, sumber tidak resmi, cache 3 dan 30 menit
 - `GET|POST /api/notif`: notifikasi harga lewat Telegram. Token di `.env` (`TELEGRAM_BOT_TOKEN`), daftar di `DATA_DIR/notif/notif.json`, dicek setiap 5 menit
@@ -107,7 +108,7 @@ Kalau ada yang gagal, cari penyebabnya di konsol dan tab Network, perbaiki, lalu
 
 ## Memperbarui website
 
-Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v24` ke `v25`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
+Ganti `public/index.html`, naikkan nomor versi di dalamnya (`v25` ke `v26`), lalu muat ulang browser. Server hanya perlu `pm2 restart portofolio` kalau `server.js` atau `.env` berubah. Simpan salinan versi lama sebelum mengganti.
 
 Data pengguna ada di `localStorage` dengan kunci `portofolio-tracker-v3`. Jangan ganti nama kunci atau bentuk datanya tanpa migrasi.
 - Daftar `ut` (utang), `gl` (target), dan `inc` (pemasukan) juga disalin ke kunci `portofolio-keuangan`, karena tab versi lama membuangnya. Saham berkode (di memori menyatu dengan `S.a`) disimpan di daftar `sh` dan disalin ke `portofolio-saham` dengan alasan yang sama. Harga saham terakhir ada di `portofolio-harga`. Tema disimpan per perangkat di `portofolio-tema`.
